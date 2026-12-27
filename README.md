@@ -181,7 +181,7 @@ foobar2000 crashes, `wiimd` sees its input close and exits as well.
 ```
 component/   the foobar2000 plug-in (C++): menus, settings, starting wiimd
 wiimd/       the helper (Ruby): lib/ holds the code, test/ the tests, bin/ the command
-tools/       make_xcodeproj.py generates the Xcode project from the SDK's sample,
+tools/       make_xcodeproj.rb generates the Xcode project from the SDK's sample,
              helper_check.cpp runs the plug-in's helper launcher without foobar2000
 ```
 
@@ -222,7 +222,7 @@ Building the plug-in needs Xcode and the foobar2000 SDK, and CI does the same st
 4. Copy `build/wiimd` into `foo_wiim.component/Contents/MacOS/`, then sign both ad hoc with
    `codesign --force --sign -`, first the helper and then the bundle.
 
-After an SDK update, run `tools/make_xcodeproj.py sdk` and update `SDK_VERSION` and
+After an SDK update, run `tools/make_xcodeproj.rb sdk` and update `SDK_VERSION` and
 `SDK_SHA256` in the workflow.
 
 ### CI
