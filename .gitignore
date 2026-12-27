@@ -2,6 +2,9 @@ build/
 dd/
 sdk/
 sdk.7z
-*.component.zip
+spinel/
+spinel.tar.xz
+pkg/
+*.fb2k-component
 .DS_Store
 xcuserdata/

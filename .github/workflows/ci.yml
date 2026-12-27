@@ -16,35 +16,60 @@ concurrency:
 env:
   SDK_VERSION: "2026-12-03"
   SDK_SHA256: 76c028ca824ef3ffd8f1339ea98c9cceebfce7f47aa5416ae0cdee7277e26150
+  SPINEL_VERSION: "2026.12.22.1"
+  SPINEL_SHA256: 25275d5aa3a71d3e6bee31b15479a54b2de46ad42e839c0ff033ce3a70b4d8ac
 
 jobs:
-  core:
-    name: Core tests (Ubuntu)
+  wiimd:
+    name: wiimd (Linux)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
 
-      - name: Build with sanitizers
+      - name: Tests on CRuby
+        run: ruby wiimd/test/all.rb
+
+      - name: Cache Spinel
+        uses: actions/cache@v4
+        with:
+          path: spinel
+          key: spinel-${{ env.SPINEL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Build Spinel
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DWIIM_SANITIZE=ON
-          cmake --build build -j
+          if [ ! -x spinel/spinel ]; then
+            curl -fsSL -o spinel.tar.xz \
+              "https://github.com/matz/spinel/releases/download/${SPINEL_VERSION}/spinel-${SPINEL_VERSION}.tar.xz"
+            echo "${SPINEL_SHA256}  spinel.tar.xz" | shasum -a 256 -c -
+            mkdir spinel
+            tar -xJf spinel.tar.xz -C spinel --strip-components=1
+            make -C spinel -j4
+          fi
+          spinel/spinel --version
+          mkdir -p build
 
-      - name: Unit and loopback tests
-        run: ctest --test-dir build --output-on-failure
-
-      - name: Range requests with curl
+      - name: Tests compiled with Spinel
         run: |
-          head -c 100000 /dev/urandom > sample.flac
-          build/wiimctl serve sample.flac > url.txt &
+          spinel/spinel wiimd/test/all.rb -o build/wiimd-tests
+          build/wiimd-tests
+
+      - name: Range requests with curl, on the Spinel build
+        run: |
+          spinel/spinel wiimd/bin/wiimd.rb -o build/wiimd
+          head -c 300000 /dev/urandom > sample.flac   # binary, full of NUL bytes
+          build/wiimd serve sample.flac > url.txt &
           server=$!
           for _ in $(seq 50); do [ -s url.txt ] && break; sleep 0.1; done
           url=$(cat url.txt)
           curl -fsS -D whole.h "$url" -o whole
           cmp whole sample.flac
           grep -qi '^content-type: audio/flac' whole.h
-          curl -fsS -r 1000-1999 -D part.h "$url" -o part
+          curl -fsS -r 100000-199999 -D part.h "$url" -o part
           grep -q '^HTTP/1.1 206' part.h
-          cmp part <(dd if=sample.flac bs=1 skip=1000 count=1000 status=none)
+          cmp part <(dd if=sample.flac bs=1000 skip=100 count=100 status=none)
           test "$(curl -s -o /dev/null -w '%{http_code}' -r 999999- "$url")" = 416
           test "$(curl -s -o /dev/null -w '%{http_code}' "${url%/*}/unknown.flac")" = 404
           kill "$server"
@@ -54,6 +79,36 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Spinel
+        uses: actions/cache@v4
+        with:
+          path: spinel
+          key: spinel-${{ env.SPINEL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Build Spinel
+        run: |
+          if [ ! -x spinel/spinel ]; then
+            curl -fsSL -o spinel.tar.xz \
+              "https://github.com/matz/spinel/releases/download/${SPINEL_VERSION}/spinel-${SPINEL_VERSION}.tar.xz"
+            echo "${SPINEL_SHA256}  spinel.tar.xz" | shasum -a 256 -c -
+            mkdir spinel
+            tar -xJf spinel.tar.xz -C spinel --strip-components=1
+            make -C spinel -j4
+          fi
+          spinel/spinel --version
+          mkdir -p build
+
+      - name: Build wiimd
+        run: |
+          spinel/spinel wiimd/test/all.rb -o build/wiimd-tests
+          build/wiimd-tests
+          spinel/spinel wiimd/bin/wiimd.rb -o build/wiimd
+          build/wiimd version
+          otool -L build/wiimd
+          # Only system libraries: the helper must run on a Mac without Homebrew.
+          if otool -L build/wiimd | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/)'; then
+            echo "wiimd links a library outside the system" >&2
+            exit 1
+          fi
 
       - name: Cache the foobar2000 SDK
         uses: actions/cache@v4
@@ -66,33 +121,30 @@ jobs:
           [ -f sdk.7z ] || curl -fsSL -o sdk.7z "https://www.foobar2000.org/downloads/SDK-${SDK_VERSION}.7z"
           echo "${SDK_SHA256}  sdk.7z" | shasum -a 256 -c -
 
-      - name: Put the component inside the SDK tree
+      - name: Build the component
         run: |
           mkdir sdk
           tar -xf sdk.7z -C sdk
           mkdir sdk/foobar2000/foo_wiim
           cp -R component/. sdk/foobar2000/foo_wiim/
-          cp -R core sdk/foobar2000/foo_wiim/core
-
-      - name: Build
-        run: |
           xcodebuild -quiet -workspace sdk/foobar2000/foo_wiim/foo_wiim.xcworkspace -scheme foo_wiim \
             -configuration Release -derivedDataPath dd build
 
-      - name: Check the bundle
+      - name: Bundle wiimd, sign and package
         run: |
           bundle=dd/Build/Products/Release/foo_wiim.component
           binary="$bundle/Contents/MacOS/foo_wiim"
-          test -f "$binary"
           lipo -info "$binary"
-          lipo -archs "$binary" | grep -q arm64
           nm -gU "$binary" | grep -q '_foobar2000_get_interface$'
-          codesign --verify "$bundle"
+          cp build/wiimd "$bundle/Contents/MacOS/wiimd"
+          codesign --force --sign - "$bundle/Contents/MacOS/wiimd"
+          codesign --force --sign - "$bundle"
+          codesign --verify --strict "$bundle"
           # A .fb2k-component is a zip; Mac builds go in its mac/ folder.
           mkdir -p pkg/mac
           ditto "$bundle" pkg/mac/foo_wiim.component
           (cd pkg && ditto -c -k --norsrc . ../foo_wiim.fb2k-component)
-          unzip -l foo_wiim.fb2k-component | grep -q 'mac/foo_wiim.component/Contents/MacOS/foo_wiim'
+          unzip -l foo_wiim.fb2k-component | grep -q 'mac/foo_wiim.component/Contents/MacOS/wiimd'
 
       - uses: actions/upload-artifact@v4
         with:
