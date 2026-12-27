@@ -13,10 +13,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCES = ["main.cpp", "menus.cpp", "core/net.cpp", "core/http.cpp", "core/file_server.cpp",
-           "core/upnp.cpp", "core/controller.cpp"]
-HEADERS = ["component.h", "core/net.h", "core/http.h", "core/file_server.h", "core/upnp.h",
-           "core/controller.h"]
+SOURCES = ["main.cpp", "menus.cpp", "helper.cpp"]
+HEADERS = ["component.h", "helper.h"]
 KEEP_REFS = ("foo_sample.component", ".a */", "Cocoa.framework", "stdafx.h */",
              "foobar2000-mac-class-suffix.h */")
 

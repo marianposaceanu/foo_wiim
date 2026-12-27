@@ -1,9 +1,8 @@
 #pragma once
-#include "core/controller.h"
+#include <string>
 
 namespace foo_wiim {
-// The controller lives from on_init to on_quit; null outside that window.
-wiim::Controller* controller();
-// Reads the Advanced preferences into the controller before each command.
-void apply_settings();
+// Sends command lines to wiimd, after a line with the current settings.
+// The protocol is described in wiimd/lib/wiimd/protocol.rb.
+void send_command(const std::string& lines);
 }  // namespace foo_wiim

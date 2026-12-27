@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "component.h"
-#include "core/file_server.h"
+#include "helper.h"
 
 namespace foo_wiim {
 namespace {
@@ -17,16 +17,17 @@ static constexpr GUID guid_mm_next = {0xbce3dcdc, 0x5fc6, 0x4f61, {0x80, 0x61, 0
 static constexpr GUID guid_mm_stop = {0xe88dae21, 0xbb67, 0x42ba, {0xbc, 0xa1, 0xb1, 0xeb, 0x5c, 0xb3, 0xad, 0xb2}};
 static constexpr GUID guid_mm_reconnect = {0xa5df6b29, 0xc3cd, 0x4b1d, {0xb8, 0x7a, 0xc4, 0xee, 0x9c, 0x70, 0xee, 0xe2}};
 
-// Turns the selection into local files. Tracks inside archives or cue sheets, subsongs
-// (SACD ISOs, multi-track files) and network streams cannot be served as plain files.
-std::vector<wiim::Track> to_tracks(metadb_handle_list_cref items) {
+// Turns the selection into "track" command lines. Tracks inside archives or cue sheets,
+// subsongs (SACD ISOs, multi-track files) and network streams aren't plain files, so
+// they are skipped.
+std::string track_lines(metadb_handle_list_cref items) {
     // Compiled per call: service pointers must not outlive the service system in statics.
     titleformat_object::ptr title, artist, album;
     auto compiler = titleformat_compiler::get();
     compiler->compile_safe(title, "%title%");
     compiler->compile_safe(artist, "%artist%");
     compiler->compile_safe(album, "%album%");
-    std::vector<wiim::Track> tracks;
+    std::string lines;
     size_t skipped = 0;
     for (size_t i = 0; i < items.get_count(); ++i) {
         const metadb_handle_ptr& h = items[i];
@@ -35,26 +36,19 @@ std::vector<wiim::Track> to_tracks(metadb_handle_list_cref items) {
             ++skipped;
             continue;
         }
-        wiim::Track t;
-        t.path = native.c_str();
-        pfc::string8 text;
-        h->format_title(nullptr, text, title, nullptr);
-        t.meta.title = text.c_str();
-        h->format_title(nullptr, text, artist, nullptr);
-        t.meta.artist = text.c_str();
-        h->format_title(nullptr, text, album, nullptr);
-        t.meta.album = text.c_str();
-        if (t.meta.artist == "?") t.meta.artist.clear();
-        if (t.meta.album == "?") t.meta.album.clear();
-        t.meta.mime = wiim::mime_for_path(t.path);
+        auto field = [&](titleformat_object::ptr& script) {
+            pfc::string8 text;
+            h->format_title(nullptr, text, script, nullptr);
+            return text == "?" ? std::string() : escape_field(text.c_str());
+        };
         double length = h->get_length();
-        t.meta.duration_s = length > 0 ? static_cast<unsigned>(length + 0.5) : 0;
-        tracks.push_back(std::move(t));
+        lines += "track\t" + escape_field(native.c_str()) + "\t" + field(title) + "\t" + field(artist) + "\t" +
+                 field(album) + "\t" + std::to_string(length > 0 ? static_cast<long>(length + 0.5) : 0) + "\n";
     }
     if (skipped)
         FB2K_console_formatter() << "WiiM: skipped " << skipped
                                  << " track(s) that are not plain local files (cue sheet, archive, SACD ISO or stream).";
-    return tracks;
+    return lines;
 }
 
 contextmenu_group_popup_factory g_ctx_group(guid_ctx_group, contextmenu_groups::root, "WiiM", 0);
@@ -74,13 +68,9 @@ public:
         return true;
     }
     void context_command(unsigned index, metadb_handle_list_cref data, const GUID&) override {
-        auto* c = controller();
-        if (!c) return;
-        auto tracks = to_tracks(data);
-        if (tracks.empty()) return;
-        apply_settings();
-        if (index == cmd_play) c->play(std::move(tracks));
-        else c->enqueue(std::move(tracks));
+        std::string lines = track_lines(data);
+        if (lines.empty()) return;
+        send_command(lines + (index == cmd_play ? "play\n" : "enqueue\n"));
     }
 };
 
@@ -111,16 +101,8 @@ public:
     }
     GUID get_parent() override { return guid_mm_group; }
     void execute(t_uint32 index, ctx_t) override {
-        auto* c = controller();
-        if (!c) return;
-        apply_settings();
-        switch (index) {
-            case cmd_pause: c->pause_resume(); break;
-            case cmd_next: c->next(); break;
-            case cmd_stop: c->stop(); break;
-            case cmd_reconnect: c->reconnect(); break;
-            default: break;
-        }
+        static const char* commands[cmd_total] = {"pause\n", "next\n", "stop\n", "reconnect\n"};
+        if (index < cmd_total) send_command(commands[index]);
     }
 };
 

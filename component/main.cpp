@@ -5,9 +5,9 @@
 #include <memory>
 
 #include "component.h"
-#include "core/http.h"
+#include "helper.h"
 
-DECLARE_COMPONENT_VERSION("WiiM Sender", "0.1.0",
+DECLARE_COMPONENT_VERSION("WiiM Sender", "0.2.0",
                           "Plays the selected tracks on a WiiM streamer (or another UPnP/DLNA renderer) on the "
                           "local network.\n\nfoobar2000 serves the original files over HTTP, so FLAC arrives "
                           "unchanged, up to what the renderer supports.");
@@ -29,19 +29,20 @@ advconfig_string_factory g_target("Renderer: blank finds a WiiM automatically, o
 advconfig_integer_factory g_port("HTTP server port (0 = any free port)", "foo_wiim.port", guid_adv_port,
                                  guid_adv_branch, 1, 0, 0, 65535);
 
-std::unique_ptr<wiim::Controller> g_controller;
+std::unique_ptr<Helper> g_helper;
 
 class wiim_initquit : public initquit {
 public:
     void on_init() override {
-        g_controller = std::make_unique<wiim::Controller>([](const std::string& message) {
-            // console is thread safe; the controller logs from its worker thread.
+        // wiimd starts on the first command, so it only runs once the WiiM is used.
+        g_helper = std::make_unique<Helper>(helper_path(), [](const std::string& message) {
+            // console is thread safe; wiimd's output arrives on a reader thread.
             FB2K_console_formatter() << "WiiM: " << message.c_str();
         });
     }
     void on_quit() override {
-        if (g_controller) g_controller->shutdown();
-        g_controller.reset();
+        if (g_helper) g_helper->stop();
+        g_helper.reset();
     }
 };
 
@@ -49,14 +50,11 @@ FB2K_SERVICE_FACTORY(wiim_initquit);
 
 }  // namespace
 
-wiim::Controller* controller() { return g_controller.get(); }
-
-void apply_settings() {
-    if (!g_controller) return;
-    wiim::ControllerOptions options;
-    options.target = wiim::trim(g_target.get().c_str());
-    options.port = static_cast<uint16_t>(g_port.get());
-    g_controller->configure(options);
+void send_command(const std::string& lines) {
+    if (!g_helper) return;
+    pfc::string8 target = g_target.get();
+    std::string settings = "configure\t" + escape_field(target.c_str()) + "\t" + std::to_string(g_port.get()) + "\n";
+    g_helper->send(settings + lines);
 }
 
 }  // namespace foo_wiim

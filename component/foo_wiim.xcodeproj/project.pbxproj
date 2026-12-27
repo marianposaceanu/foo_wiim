@@ -15,11 +15,7 @@
 		0F1FDDDE2AA0B34200DE8967 /* libfoobar2000_component_client.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0F1FDDDD2AA0B34200DE8967 /* libfoobar2000_component_client.a */; };
 		2AB119930277CAE28EC456AE /* main.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1E989FBD648851072ABE24F6 /* main.cpp */; };
 		7781429CC6C5547CB4FEAED9 /* menus.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 358242F33D0426C93C835972 /* menus.cpp */; };
-		7B0FAD9043B15902710B93C1 /* http.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CC7A493B1FC7306E59EC6612 /* http.cpp */; };
-		85733F3E68F772FA1B7653C1 /* net.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 79324373ADD2743C9467DE94 /* net.cpp */; };
-		885A49D966600E010E5EA694 /* file_server.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DF7AFF2BB159961203690DAD /* file_server.cpp */; };
-		E6AF91E71499AC0D0861EEDF /* upnp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 85A530D3705DAC07AD09C2CE /* upnp.cpp */; };
-		FDB89F8EFF0064863FE32AE1 /* controller.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 883DA9F6222F73A00E67DC66 /* controller.cpp */; };
+		CD5F8C8A44B338F9BB5C5211 /* helper.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D231D515244DADF8ED47D66 /* helper.cpp */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -32,19 +28,11 @@
 		0F1FDDC92AA0B1FE00DE8967 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		0F1FDDDD2AA0B34200DE8967 /* libfoobar2000_component_client.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libfoobar2000_component_client.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		0F7F817F2AB87BA70051262F /* foobar2000-mac-class-suffix.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "foobar2000-mac-class-suffix.h"; sourceTree = "<group>"; };
+		1E425539FAB342EDD9E9E792 /* helper.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = "helper.h"; sourceTree = "<group>"; };
 		1E989FBD648851072ABE24F6 /* main.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "main.cpp"; sourceTree = "<group>"; };
 		358242F33D0426C93C835972 /* menus.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "menus.cpp"; sourceTree = "<group>"; };
-		79324373ADD2743C9467DE94 /* net.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "core/net.cpp"; sourceTree = "<group>"; };
-		7965640040E96EE194F2F79B /* net.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = "core/net.h"; sourceTree = "<group>"; };
-		85A530D3705DAC07AD09C2CE /* upnp.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "core/upnp.cpp"; sourceTree = "<group>"; };
-		883DA9F6222F73A00E67DC66 /* controller.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "core/controller.cpp"; sourceTree = "<group>"; };
-		8B09BC4B53B438AFAACAC52C /* upnp.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = "core/upnp.h"; sourceTree = "<group>"; };
-		93435ABDCCC3DB3615E484C0 /* file_server.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = "core/file_server.h"; sourceTree = "<group>"; };
-		C871271E022073534E370546 /* controller.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = "core/controller.h"; sourceTree = "<group>"; };
-		CC7A493B1FC7306E59EC6612 /* http.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "core/http.cpp"; sourceTree = "<group>"; };
-		D8EB5E2654B49CE3BC828CBC /* http.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = "core/http.h"; sourceTree = "<group>"; };
+		4D231D515244DADF8ED47D66 /* helper.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "helper.cpp"; sourceTree = "<group>"; };
 		DAD0E41FF912DFB989F79DDB /* component.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = "component.h"; sourceTree = "<group>"; };
-		DF7AFF2BB159961203690DAD /* file_server.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "core/file_server.cpp"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -69,17 +57,9 @@
 			children = (
 				1E989FBD648851072ABE24F6 /* main.cpp */,
 				358242F33D0426C93C835972 /* menus.cpp */,
-				79324373ADD2743C9467DE94 /* net.cpp */,
-				CC7A493B1FC7306E59EC6612 /* http.cpp */,
-				DF7AFF2BB159961203690DAD /* file_server.cpp */,
-				85A530D3705DAC07AD09C2CE /* upnp.cpp */,
-				883DA9F6222F73A00E67DC66 /* controller.cpp */,
+				4D231D515244DADF8ED47D66 /* helper.cpp */,
 				DAD0E41FF912DFB989F79DDB /* component.h */,
-				7965640040E96EE194F2F79B /* net.h */,
-				D8EB5E2654B49CE3BC828CBC /* http.h */,
-				93435ABDCCC3DB3615E484C0 /* file_server.h */,
-				8B09BC4B53B438AFAACAC52C /* upnp.h */,
-				C871271E022073534E370546 /* controller.h */,
+				1E425539FAB342EDD9E9E792 /* helper.h */,
 				0F7F817F2AB87BA70051262F /* foobar2000-mac-class-suffix.h */,
 				0F1FDDC62AA0AF8400DE8967 /* stdafx.h */,
 				0F1FDDAE2AA0AD9B00DE8967 /* Products */,
@@ -177,11 +157,7 @@
 			files = (
 				2AB119930277CAE28EC456AE /* main.cpp in Sources */,
 				7781429CC6C5547CB4FEAED9 /* menus.cpp in Sources */,
-				85733F3E68F772FA1B7653C1 /* net.cpp in Sources */,
-				7B0FAD9043B15902710B93C1 /* http.cpp in Sources */,
-				885A49D966600E010E5EA694 /* file_server.cpp in Sources */,
-				E6AF91E71499AC0D0861EEDF /* upnp.cpp in Sources */,
-				FDB89F8EFF0064863FE32AE1 /* controller.cpp in Sources */,
+				CD5F8C8A44B338F9BB5C5211 /* helper.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
