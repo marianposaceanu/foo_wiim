@@ -4,6 +4,12 @@
   Play your foobar2000 library on a WiiM streamer from a Mac, bit-perfect.
 </p>
 
+<p align="center">
+  <a href="https://github.com/marianposaceanu/foo_wiim/releases/latest">Download the latest release</a>
+  &nbsp;&nbsp;
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
 <br>
 
 Select tracks in foobar2000, choose **WiiM > Play on WiiM**, and the WiiM plays the original
@@ -53,12 +59,16 @@ test, so a 24-bit file loses detail. foo_wiim sends the file as it is on disk.
 
 ## Install
 
-1. Open the latest successful run in the repository's **Actions** tab, download the
-   `foo_wiim-macos` artifact, and unzip it to get `foo_wiim.fb2k-component`.
+1. Download `foo_wiim-<version>.fb2k-component` from the
+   [latest release](https://github.com/marianposaceanu/foo_wiim/releases/latest).
 2. Quit foobar2000.
 3. The `.fb2k-component` file is a zip. Unzip it, then move `mac/foo_wiim.component` into a new
    folder, `~/Library/foobar2000-v2/user-components/foo_wiim/`.
 4. Start foobar2000. A **WiiM** entry appears in the **Playback** menu.
+
+To update, quit foobar2000 and replace `foo_wiim.component` in that folder with the new one.
+Builds of every change to `main` are also in the repository's **Actions** tab, as the
+`foo_wiim-macos` artifact.
 
 If foobar2000 doesn't load the plug-in, macOS may have quarantined the download. Run
 `xattr -dr com.apple.quarantine ~/Library/foobar2000-v2/user-components/foo_wiim`, then start
@@ -224,6 +234,25 @@ Pushes to `main` and pull requests run two jobs:
 - **Component** on macOS runs the tests as a Spinel binary, checks that `wiimd` links only system
   libraries, runs the helper launcher against `wiimd`, builds the plug-in, and uploads the
   packaged `foo_wiim.fb2k-component` as an artifact.
+
+### Versions and releases
+
+foo_wiim follows [Semantic Versioning](https://semver.org/). The version is in `VERSION`, and
+CI checks that the plug-in, `wiimd` and `CHANGELOG.md` agree with it. A change that breaks how
+you install or use the plug-in, or the `wiimd` command line, raises the major version. A new
+feature raises the minor version, and a fix raises the patch version.
+
+To release a version, first update `VERSION`, the two version strings in
+`component/main.cpp` and `wiimd/lib/wiimd/cli.rb`, and `CHANGELOG.md`, and merge the change.
+Then tag the merge commit and push the tag:
+
+```sh
+git tag -a v1.0.1 -m "foo_wiim 1.0.1"
+git push origin v1.0.1
+```
+
+CI builds the tag and publishes a GitHub release with the `.fb2k-component` file and the
+version's notes from `CHANGELOG.md`.
 
 ### Commits
 
