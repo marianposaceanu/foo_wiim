@@ -89,7 +89,7 @@ int connect_tcp(const std::string& host, uint16_t port, int timeout_ms, std::str
     return fd;
 }
 
-bool send_all(int fd, const char* data, size_t size) {
+bool send_all(int fd, const char* data, size_t size, const std::function<bool()>& keep_waiting) {
 #ifdef MSG_NOSIGNAL
     const int flags = MSG_NOSIGNAL;
 #else
@@ -98,6 +98,7 @@ bool send_all(int fd, const char* data, size_t size) {
     while (size > 0) {
         ssize_t n = ::send(fd, data, size, flags);
         if (n < 0 && errno == EINTR) continue;
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) && keep_waiting && keep_waiting()) continue;
         if (n <= 0) return false;
         data += n;
         size -= static_cast<size_t>(n);

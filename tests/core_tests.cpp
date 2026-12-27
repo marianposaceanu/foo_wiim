@@ -6,6 +6,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <fstream>
@@ -116,6 +117,7 @@ struct FakeRenderer {
     std::mutex mu;
     std::vector<std::string> actions;
     std::string last_uri;
+    std::string state = "PLAYING";
     std::thread thread;
 
     FakeRenderer() {
@@ -163,8 +165,11 @@ struct FakeRenderer {
                 actions.push_back(action);
                 if (action == "SetAVTransportURI") last_uri = xml_unescape(*xml_text(req, "CurrentURI"));
                 if (action == "GetTransportInfo")
-                    body = "<s:Envelope><s:Body><u:GetTransportInfoResponse><CurrentTransportState>PLAYING"
+                    body = "<s:Envelope><s:Body><u:GetTransportInfoResponse><CurrentTransportState>" + state +
                            "</CurrentTransportState></u:GetTransportInfoResponse></s:Body></s:Envelope>";
+                if (action == "GetMediaInfo")
+                    body = "<s:Envelope><s:Body><u:GetMediaInfoResponse><CurrentURI>" + xml_escape(last_uri) +
+                           "</CurrentURI></u:GetMediaInfoResponse></s:Body></s:Envelope>";
             }
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: " +
                                std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
@@ -175,6 +180,22 @@ struct FakeRenderer {
     std::vector<std::string> snapshot() {
         std::lock_guard<std::mutex> lock(mu);
         return actions;
+    }
+    void set_state(const std::string& s) {
+        std::lock_guard<std::mutex> lock(mu);
+        state = s;
+    }
+    size_t count(const std::string& action) {
+        auto a = snapshot();
+        return static_cast<size_t>(std::count(a.begin(), a.end(), action));
+    }
+    // Waits up to 2 s for at least n calls of action.
+    bool wait_for(const std::string& action, size_t n) {
+        for (int i = 0; i < 100; ++i) {
+            if (count(action) >= n) return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        return false;
     }
 };
 
@@ -209,12 +230,36 @@ static void test_controller(const std::string& file) {
     CHECK(!actions.empty() && actions.back() == "Stop");
 }
 
+// After a track ends the next one starts; a Stop pressed early on the WiiM ends the queue.
+static void test_queue_advance(const std::string& file, unsigned duration_s, bool expect_advance) {
+    FakeRenderer fake;
+    Controller c([](const std::string&) {});
+    ControllerOptions o;
+    o.target = "http://127.0.0.1:" + std::to_string(fake.port) + "/description.xml";
+    o.poll_interval = std::chrono::milliseconds(50);
+    c.configure(o);
+    TrackMeta meta{"Song", "", "", "audio/flac", duration_s};
+    c.play({{file, meta}, {file, meta}});
+    CHECK(fake.wait_for("GetTransportInfo", 2));  // seen PLAYING
+    fake.set_state("STOPPED");
+    if (expect_advance) {
+        CHECK(fake.wait_for("SetAVTransportURI", 2));
+    } else {
+        CHECK(fake.wait_for("GetMediaInfo", 1));
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        CHECK(fake.count("SetAVTransportURI") == 1);
+    }
+    c.shutdown();
+}
+
 int main() {
     std::string file = temp_file(1000);
     test_parsing();
     test_description();
     test_file_server(file);
     test_controller(file);
+    test_queue_advance(file, 0, true);
+    test_queue_advance(file, 600, false);
     std::remove(file.c_str());
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     else std::printf("all checks passed\n");

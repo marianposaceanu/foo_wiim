@@ -175,7 +175,8 @@ void Controller::start_track(size_t index) {
     active_ = true;
     paused_ = false;
     seen_playing_ = false;
-    started_at_ = std::chrono::steady_clock::now();
+    started_at_ = last_poll_ = std::chrono::steady_clock::now();
+    played_ = {};
     log_("Playing on " + renderer_->name + " [" + std::to_string(index + 1) + "/" + std::to_string(queue_.size()) +
          "]: " + describe(t.meta));
 }
@@ -193,18 +194,34 @@ void Controller::poll() {
         return;
     }
     poll_failures_ = 0;
-    if (*state == "PLAYING" || *state == "PAUSED_PLAYBACK") {
+    const auto now = std::chrono::steady_clock::now();
+    const auto since_last = now - last_poll_;
+    last_poll_ = now;
+    // Follow the device, so pausing or resuming from the WiiM app or remote stays in step.
+    if (*state == "PLAYING") {
         seen_playing_ = true;
+        paused_ = false;
+        played_ += since_last;
+        return;
+    }
+    if (*state == "PAUSED_PLAYBACK") {
+        seen_playing_ = paused_ = true;
         return;
     }
     if (*state == "TRANSITIONING") return;
     // STOPPED or NO_MEDIA_PRESENT
+    const TrackMeta& meta = queue_[index_].meta;
     if (!seen_playing_) {
-        if (std::chrono::steady_clock::now() - started_at_ < options_.start_timeout) return;
-        log_("The WiiM did not start " + describe(queue_[index_].meta) + "; skipping it.");
+        if (now - started_at_ < options_.start_timeout) return;
+        log_("The WiiM did not start " + describe(meta) + "; skipping it.");
     } else if (auto uri = avt_->current_uri(&err); uri && !uri->empty() && *uri != current_url_) {
         active_ = false;
         return log_("The WiiM switched to another source; foobar2000 stopped sending it tracks.");
+    } else if (meta.duration_s > 0 &&
+               played_ + std::chrono::seconds(15) < std::chrono::seconds(meta.duration_s)) {
+        // Stopped well before the end: someone pressed Stop on the WiiM.
+        active_ = paused_ = false;
+        return log_("Stopped on the WiiM.");
     }
     if (index_ + 1 < queue_.size()) {
         start_track(index_ + 1);
@@ -228,7 +245,7 @@ void Controller::run() {
         }
         if (fn) {
             fn();
-        } else if (active_ && !paused_ && avt_) {
+        } else if (active_ && avt_) {
             poll();
         }
     }

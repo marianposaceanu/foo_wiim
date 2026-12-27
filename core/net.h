@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace wiim::net {
@@ -11,7 +12,8 @@ namespace wiim::net {
 int connect_tcp(const std::string& host, uint16_t port, int timeout_ms, std::string* error);
 
 // Sends every byte; returns false on error. Never raises SIGPIPE.
-bool send_all(int fd, const char* data, size_t size);
+// On a send timeout it asks keep_waiting (if given) whether to try again.
+bool send_all(int fd, const char* data, size_t size, const std::function<bool()>& keep_waiting = nullptr);
 inline bool send_all(int fd, const std::string& s) { return send_all(fd, s.data(), s.size()); }
 
 void set_timeouts(int fd, int timeout_ms);

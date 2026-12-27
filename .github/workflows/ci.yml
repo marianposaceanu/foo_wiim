@@ -88,10 +88,14 @@ jobs:
           lipo -archs "$binary" | grep -q arm64
           nm -gU "$binary" | grep -q '_foobar2000_get_interface$'
           codesign --verify "$bundle"
-          ditto -c -k --keepParent "$bundle" foo_wiim.component.zip
+          # A .fb2k-component is a zip; Mac builds go in its mac/ folder.
+          mkdir -p pkg/mac
+          ditto "$bundle" pkg/mac/foo_wiim.component
+          (cd pkg && ditto -c -k --norsrc . ../foo_wiim.fb2k-component)
+          unzip -l foo_wiim.fb2k-component | grep -q 'mac/foo_wiim.component/Contents/MacOS/foo_wiim'
 
       - uses: actions/upload-artifact@v4
         with:
           name: foo_wiim-macos
-          path: foo_wiim.component.zip
+          path: foo_wiim.fb2k-component
           retention-days: 14

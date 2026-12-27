@@ -229,10 +229,15 @@ void FileServer::serve(int fd) {
     static constexpr size_t chunk = 64 * 1024;
     std::string data(chunk, '\0');
     uint64_t left = length;
+    // A paused renderer stops reading and the socket send times out (30 s). Keep the stream
+    // open for up to 3 hours of pause, while the server runs.
+    int timeouts = 0;
+    auto keep_waiting = [this, &timeouts] { return running_ && ++timeouts < 360; };
     while (left > 0 && running_) {
         ssize_t n = ::read(file, data.data(), static_cast<size_t>(std::min<uint64_t>(chunk, left)));
         if (n < 0 && errno == EINTR) continue;
-        if (n <= 0 || !net::send_all(fd, data.data(), static_cast<size_t>(n))) break;
+        if (n <= 0 || !net::send_all(fd, data.data(), static_cast<size_t>(n), keep_waiting)) break;
+        timeouts = 0;
         left -= static_cast<uint64_t>(n);
     }
     ::close(file);

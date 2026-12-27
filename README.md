@@ -16,13 +16,20 @@ with a real WiiM.
 
 ## Use
 
-1. Install `foo_wiim.component` in foobar2000 from **Preferences > Components**. Download it from
-   the `foo_wiim-macos` artifact of a CI run.
+1. Download the `foo_wiim-macos` artifact of a CI run and unzip it to get
+   `foo_wiim.fb2k-component`. Install that file from **Preferences > Components** in foobar2000.
+   A downloaded build may be quarantined. If foobar2000 won't load it, run
+   `xattr -dr com.apple.quarantine foo_wiim.fb2k-component` before you install it.
 2. Select tracks, right-click, then choose **WiiM > Play on WiiM** or **WiiM > Add to WiiM queue**.
 3. Use **Playback > WiiM** for Play/Pause, Next track, Stop and Reconnect.
 
 Messages appear in the foobar2000 console (**View > Console**). The first time, macOS may ask
-whether foobar2000 may find devices on your local network. Allow it, or the WiiM can't be found.
+whether foobar2000 may find devices on your local network, and whether it may accept incoming
+connections if the firewall is on. Allow both: the first finds the WiiM, and the second lets the
+WiiM fetch the files.
+
+Pause, resume and Stop on the WiiM app or remote also work. foobar2000 follows the WiiM's state,
+and Stop ends the queue.
 
 ## Settings
 
@@ -42,6 +49,8 @@ The settings are in **Preferences > Advanced > Playback > WiiM**:
 - The WiiM must be able to decode the format. FLAC, WAV, AIFF, ALAC/AAC (m4a) and MP3 work on a
   WiiM. DSF and APE depend on the model.
 - foobar2000 moves to the next track after the WiiM stops, so there is a short gap between tracks.
+- foobar2000 tells Stop apart from the end of a track by how long the track played. A long
+  seek forward in the WiiM app can therefore read as Stop.
 - Album art isn't sent yet.
 
 ## How it works

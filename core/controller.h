@@ -74,6 +74,8 @@ private:
     bool seen_playing_ = false;
     int poll_failures_ = 0;
     std::chrono::steady_clock::time_point started_at_;
+    std::chrono::steady_clock::time_point last_poll_;
+    std::chrono::steady_clock::duration played_{};  // time seen in PLAYING for the current track
 };
 
 // Picks the renderer whose host is host_hint if one is given, otherwise the first WiiM or
