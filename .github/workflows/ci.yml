@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    paths-ignore: ["**.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SDK_VERSION: "2026-12-03"
+  SDK_SHA256: 76c028ca824ef3ffd8f1339ea98c9cceebfce7f47aa5416ae0cdee7277e26150
+
+jobs:
+  core:
+    name: Core tests (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build with sanitizers
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DWIIM_SANITIZE=ON
+          cmake --build build -j
+
+      - name: Unit and loopback tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Range requests with curl
+        run: |
+          head -c 100000 /dev/urandom > sample.flac
+          build/wiimctl serve sample.flac > url.txt &
+          server=$!
+          for _ in $(seq 50); do [ -s url.txt ] && break; sleep 0.1; done
+          url=$(cat url.txt)
+          curl -fsS -D whole.h "$url" -o whole
+          cmp whole sample.flac
+          grep -qi '^content-type: audio/flac' whole.h
+          curl -fsS -r 1000-1999 -D part.h "$url" -o part
+          grep -q '^HTTP/1.1 206' part.h
+          cmp part <(dd if=sample.flac bs=1 skip=1000 count=1000 status=none)
+          test "$(curl -s -o /dev/null -w '%{http_code}' -r 999999- "$url")" = 416
+          test "$(curl -s -o /dev/null -w '%{http_code}' "${url%/*}/unknown.flac")" = 404
+          kill "$server"
+
+  component:
+    name: Component (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache the foobar2000 SDK
+        uses: actions/cache@v4
+        with:
+          path: sdk.7z
+          key: fb2k-sdk-${{ env.SDK_VERSION }}-${{ env.SDK_SHA256 }}
+
+      - name: Download and verify the SDK
+        run: |
+          [ -f sdk.7z ] || curl -fsSL -o sdk.7z "https://www.foobar2000.org/downloads/SDK-${SDK_VERSION}.7z"
+          echo "${SDK_SHA256}  sdk.7z" | shasum -a 256 -c -
+
+      - name: Put the component inside the SDK tree
+        run: |
+          mkdir sdk
+          tar -xf sdk.7z -C sdk
+          mkdir sdk/foobar2000/foo_wiim
+          cp -R component/. sdk/foobar2000/foo_wiim/
+          cp -R core sdk/foobar2000/foo_wiim/core
+
+      - name: Build
+        run: |
+          xcodebuild -quiet -workspace sdk/foobar2000/foo_wiim/foo_wiim.xcworkspace -scheme foo_wiim \
+            -configuration Release -derivedDataPath dd build
+
+      - name: Check the bundle
+        run: |
+          bundle=dd/Build/Products/Release/foo_wiim.component
+          binary="$bundle/Contents/MacOS/foo_wiim"
+          test -f "$binary"
+          lipo -info "$binary"
+          lipo -archs "$binary" | grep -q arm64
+          nm -gU "$binary" | grep -q '_foobar2000_get_interface$'
+          codesign --verify "$bundle"
+          ditto -c -k --keepParent "$bundle" foo_wiim.component.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foo_wiim-macos
+          path: foo_wiim.component.zip
+          retention-days: 14

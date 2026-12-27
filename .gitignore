@@ -1,0 +1,7 @@
+build/
+dd/
+sdk/
+sdk.7z
+*.component.zip
+.DS_Store
+xcuserdata/
