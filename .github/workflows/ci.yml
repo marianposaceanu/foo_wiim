@@ -110,6 +110,11 @@ jobs:
             exit 1
           fi
 
+      - name: Check the plug-in's helper launcher against wiimd
+        run: |
+          clang++ -std=c++17 -Wall -Wextra tools/helper_check.cpp component/helper.cpp -o build/helper_check
+          build/helper_check build/wiimd
+
       - name: Cache the foobar2000 SDK
         uses: actions/cache@v4
         with:

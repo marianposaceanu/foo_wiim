@@ -23,6 +23,8 @@ public:
     void send(const std::string& lines);
     // Closes wiimd's input so it stops the WiiM and exits; kills it if it takes too long.
     void stop();
+    // wiimd's process id, or -1 when it isn't running.
+    pid_t pid() const { return pid_; }
 
 private:
     bool start();
