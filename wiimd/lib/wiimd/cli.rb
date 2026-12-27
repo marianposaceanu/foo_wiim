@@ -4,7 +4,7 @@
 require_relative "protocol"
 
 module Wiimd
-  VERSION = "0.2.0"
+  VERSION = "1.0.0"
 
   module CLI
     USAGE = <<~TEXT

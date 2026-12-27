@@ -7,7 +7,7 @@
 #include "component.h"
 #include "helper.h"
 
-DECLARE_COMPONENT_VERSION("WiiM Sender", "0.2.0",
+DECLARE_COMPONENT_VERSION("WiiM Sender", "1.0.0",
                           "Plays the selected tracks on a WiiM streamer (or another UPnP/DLNA renderer) on the "
                           "local network.\n\nfoobar2000 serves the original files over HTTP, so FLAC arrives "
                           "unchanged, up to what the renderer supports.");
