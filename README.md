@@ -24,6 +24,7 @@ ability.
 | --- | --- |
 | wiimd: discovery, streaming, play, pause, next, queue, Stop on the device | On a real WiiM Mini, with 24-bit/96 kHz FLAC files |
 | wiimd built with Spinel | Its tests run in CI as a Spinel binary on macOS and Linux. The macOS build was also played on the WiiM Mini |
+| The plug-in's helper launcher | Runs in CI against wiimd: output, restart after a crash, shutdown. Played a file with spaces, accents and Cyrillic in its name on the WiiM Mini |
 | The foobar2000 plug-in | Builds in CI against the official SDK. **Not yet loaded in foobar2000** |
 
 ## Install
@@ -61,7 +62,7 @@ The settings are in **Preferences > Advanced > Playback > WiiM**:
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Renderer | blank | Blank finds a WiiM by itself. Enter an IP address (such as `192.168.0.239`) or a description URL to choose one |
+| Renderer | blank | Blank finds a WiiM by itself. Enter an IP address (such as `192.168.1.50`) or a description URL to choose one |
 | HTTP server port | 0 | The port the WiiM fetches files from. 0 picks a free port. Set a fixed port if your firewall needs one |
 
 **If you have more than one WiiM**, blank picks the first one that answers. The console lists
@@ -86,7 +87,7 @@ addresses, run `wiimd discover` (see below) or look in the WiiM app.
 
 ```sh
 wiimd discover                          # list the renderers on your network
-wiimd play 192.168.0.239 *.flac         # play files on that WiiM (Ctrl-C stops)
+wiimd play 192.168.1.50 *.flac          # play files on that WiiM (Ctrl-C stops)
 wiimd play "" song.flac                 # play on the first WiiM found
 wiimd serve song.flac                   # serve one file and print its URL
 ```
@@ -114,7 +115,8 @@ foobar2000 crashes, `wiimd` sees its input close and exits as well.
 ```
 component/   the foobar2000 plug-in (C++): menus, settings, starting wiimd
 wiimd/       the helper (Ruby): lib/ holds the code, test/ the tests, bin/ the command
-tools/       make_xcodeproj.py generates the Xcode project from the SDK's sample
+tools/       make_xcodeproj.py generates the Xcode project from the SDK's sample;
+             helper_check.cpp runs the plug-in's helper launcher without foobar2000
 ```
 
 ### wiimd
@@ -134,7 +136,8 @@ To build the native binary, build Spinel from its
 spinel wiimd/bin/wiimd.rb -o build/wiimd
 ```
 
-The binary is self-contained: it links only the system library, so it runs on any Mac.
+The binary is self-contained: it links only the system library, so it runs on any Apple Silicon
+Mac with the same or a newer macOS than the one it was built on.
 
 One part is Spinel-specific. Spinel's strings end at the first NUL byte, and audio files are
 full of them, so file bytes never pass through a Ruby string. In the Spinel build, a short C
@@ -158,12 +161,15 @@ After an SDK update, run `tools/make_xcodeproj.py sdk` and update `SDK_VERSION` 
 
 ### CI
 
-Every push runs:
+CI has two jobs:
 
 - **wiimd (Linux):** the tests on CRuby and as a Spinel binary, then a curl check that the
   Spinel build streams binary data and byte ranges exactly.
 - **Component (macOS):** the tests as a Spinel binary, a check that `wiimd` links only system
-  libraries, the plug-in build, and the packaged `foo_wiim.fb2k-component` as an artifact.
+  libraries, the helper launcher against `wiimd`, the plug-in build, and the packaged
+  `foo_wiim.fb2k-component` as an artifact.
+
+Pushes to `main` and pull requests run it.
 
 ### Commits
 
