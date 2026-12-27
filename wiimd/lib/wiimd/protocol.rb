@@ -67,7 +67,9 @@ module Wiimd
 
     def track(fields)
       path = fields[1].to_s
-      meta = TrackMeta.new(fields[2].to_s, fields[3].to_s, fields[4].to_s, HTTP.mime_type(path), fields[5].to_i)
+      title = fields[2].to_s
+      title = File.basename(path, ".*") if title.empty? # untagged files show their name
+      meta = TrackMeta.new(title, fields[3].to_s, fields[4].to_s, HTTP.mime_type(path), fields[5].to_i)
       Track.new(path, meta)
     end
 
