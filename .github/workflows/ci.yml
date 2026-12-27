@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths-ignore: ["**.md"]
   pull_request:
   workflow_dispatch:
@@ -29,6 +30,17 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.0"
+
+      - name: Check that the version numbers agree
+        run: |
+          v=$(cat VERSION)
+          echo "VERSION is $v"
+          grep -q "VERSION = \"$v\"" wiimd/lib/wiimd/cli.rb || { echo "wiimd/lib/wiimd/cli.rb does not say $v" >&2; exit 1; }
+          grep -q "DECLARE_COMPONENT_VERSION(\"WiiM Sender\", \"$v\"" component/main.cpp || { echo "component/main.cpp does not say $v" >&2; exit 1; }
+          grep -q "^## \[$v\]" CHANGELOG.md || { echo "CHANGELOG.md has no entry for $v" >&2; exit 1; }
+          case "$GITHUB_REF" in
+            refs/tags/v*) [ "${GITHUB_REF#refs/tags/v}" = "$v" ] || { echo "tag ${GITHUB_REF#refs/tags/} does not match VERSION $v" >&2; exit 1; } ;;
+          esac
 
       - name: Tests on CRuby
         run: ruby wiimd/test/all.rb
@@ -103,7 +115,7 @@ jobs:
           spinel/spinel wiimd/test/all.rb -o build/wiimd-tests
           build/wiimd-tests
           spinel/spinel wiimd/bin/wiimd.rb -o build/wiimd
-          build/wiimd version
+          [ "$(build/wiimd version)" = "wiimd $(cat VERSION)" ]
           otool -L build/wiimd
           # Only system libraries: the helper must run on a Mac without Homebrew.
           if otool -L build/wiimd | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/)'; then
@@ -157,3 +169,27 @@ jobs:
           name: foo_wiim-macos
           path: foo_wiim.fb2k-component
           retention-days: 14
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [wiimd, component]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: foo_wiim-macos
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          # The release notes are the version's section of CHANGELOG.md.
+          awk -v h="## [$v]" 'index($0, h) == 1 {on = 1; next} /^## \[|^\[[^]]+\]: / {on = 0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+          mv foo_wiim.fb2k-component "foo_wiim-$v.fb2k-component"
+          gh release create "$GITHUB_REF_NAME" "foo_wiim-$v.fb2k-component" \
+            --title "foo_wiim $v" --notes-file notes.md --verify-tag
