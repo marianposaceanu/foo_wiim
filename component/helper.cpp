@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -50,6 +51,8 @@ bool Helper::start() {
         return false;
     }
     for (int fd : {in[0], in[1], out[0], out[1]}) fcntl(fd, F_SETFD, FD_CLOEXEC);
+    // An installer may drop the executable bit; the component's own binary doesn't need it.
+    if (access(path_.c_str(), X_OK) != 0) chmod(path_.c_str(), 0755);
 
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
